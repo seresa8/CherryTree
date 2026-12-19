@@ -5,11 +5,121 @@ All notable changes to Cherry Tree by Seresa are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.6.0] - 19-Dec-2026
+
+### Added
+
+- **Brave manual indexing is tracked as a delivery stat.** "Brave Index" on a published seed or article fires `cherry_bee_seresa_brave_submit`, logged as a `brave` submission. The dashboard's Brave row shows a live **Sent** count marked "delivery only", because Brave offers no index read-back. Brave stays out of the coverage ratio. See `readme/SPEC-cherry-bee-indexing.md`.
+- **Dashboard warns about redirecting links and plain permalinks** (`Seed_Health_Checks`). The Cherry Bee health strip checks the 3 newest post URLs and one seed URL without following redirects, and names where a redirecting link goes (e.g. a theme that builds links differently from Settings → Permalinks). With plain permalinks it warns that seed pages cannot load. Cached 12 hours; if the site cannot reach itself it says "could not check". Warn only.
+
+### Changed
+
+- **API errors reach the setup AI in full.** `API_Response_Filter` used to strip every error on our routes down to a bare message — a rejected `PATCH /config` arrived as just "Error", and detailed 404/429 guidance as "Not Found" / "Too Many Requests". Requests carrying the valid API key now get the error exactly as the endpoint built it (code, message, data, talk-back fields). Keyless callers still get the minimal response, which now keeps the original headers (`Retry-After`, `X-RateLimit-*`).
+- **One `<h1>` on seed pages in classic themes too.** Themes that print the page title in a header banner before the loop used to show the host page's name as one `<h1>` and the seed question as a second. `Seed_Seo_Overrides` now also replaces the title before the main loop, so the banner shows the question and the shortcode's copy drops to `<p>`. `<head>` output, nav menus, page lists and the navigation / page-list blocks are excluded, so the host page keeps its name in menus.
+- **Seed shortcodes split by job.** `Seed_Shortcodes` now renders only the archive and branch grids. The single-seed page moved to `Seed_Single_View`, the card to `Seed_Card` and the styles to `Seed_Shortcode_Styles`. The rules shared with the request resolver (published-only related seeds, human-only view counting, render-time 404) now live in `Seed_Lookup`. Markup is unchanged.
+- **Internal file splits, no behaviour change.** The DB upgrade routine moved to `includes/db-upgrade-functions.php` and the rate-limit constants to `includes/rate-limit-constants.php`. The branch GET routes moved to `Branches_Read_Controller`, and the batch branch upsert to `Batch_Branch_Upserter`.
+- **Cherry Bee health diagnostics separate submission from verification.**
+  - Google: property-ownership errors and rejected credentials are critical. A disabled Search Console API is only a warning, because submission still works; the warning carries the link to enable the API.
+  - Bing: throttling is a warning.
+  - The strip now shows the detail line.
+- **Cherry Bee dashboard reskinned** onto the shared `--ct-*` admin design tokens. Visual only.
+
+### Fixed
+
+**Seed pages and search engines**
+
+- **Seed URLs follow the site's permalink setting** (with or without a trailing slash) everywhere they appear: canonical, sitemaps, IndexNow/Google/Bing submissions, `cite_as` and shortcode links. `Seed_Urls` builds them all.
+  - A seed with no branch gets no URL instead of a `/seed//slug` link that 404s.
+  - Seeds that were already submitted are not re-queued.
+  - `POST /posts` now returns `post_url` exactly as WordPress builds it (it used to strip the trailing slash).
+- **Seed, branch and archive pages carry their own canonical, og:url, title and description.** They used to carry the host page's, which told search engines every seed duplicated one page. `Seed_Request_Resolver` and `Seed_Seo_Overrides` handle this for core, Yoast (free and Premium), Rank Math (including its cached canonical), AIOSEO and SEOPress. The page prints exactly one meta description, and the host page's shortlink and REST `<link>`s are removed.
+- **Bad seed URLs return a real 404** instead of an empty HTTP 200. This covers a missing, unpublished or branchless seed, a missing branch, and a page number past the last page.
+- **Non-canonical seed URLs 301 to the canonical one**, keeping the query string (`utm_*`). This covers a seed under the wrong branch, `/page/1`, `/page/0` or `/page/05`, and the URL in the slash form the site does not advertise.
+- **Host pages are kept out of search.** They are excluded from the Yoast, Rank Math, AIOSEO and core sitemaps. The seed and branch host pages are `noindex, follow`, without a stray `nofollow`. The archive host page 301s to `/seeds`, except for editors.
+- **One `<h1>` per seed page.** The theme's title now shows the seed question, branch name or "Seeds". The shortcode then prints its own question as a `<p>`. Filter: `cherry_tree_seed_heading_tag`.
+- **Branch pages list every seed, page by page.** Branch pages used to stop at 100 seeds.
+  - They now paginate at `/seed/{branch}/page/N` (`per_page` on `[cherry_tree_branch]`, default 12), and the header shows the real total.
+  - Archive and branch navigation is windowed (first, last, current ±2) with `rel="prev"`/`"next"`.
+  - Seed lists break timestamp ties by `id`, so no seed appears on two pages.
+- **Rewrite rules are rebuilt on the DB 1.15.0 upgrade**, so the new branch page URLs work straight after updating.
+- **One article entity per post in structured data.**
+  - With Yoast or Rank Math, our `description` (only if theirs is empty) and `speakable` are merged into their Article node (`Article_Schema_Merger`).
+  - Otherwise ours is printed with `"@id": "{permalink}#article"`.
+  - FAQPage and HowTo output is unchanged.
+- **Seed views no longer cause needless database writes or false freshness.**
+  - Crawler views are no longer counted (filter `cherry_tree_crawler_ua_patterns`).
+  - A counted view no longer changes the seed's `updated_at`, which used to move `dateModified` and sitemap `<lastmod>` on every visit.
+- **A malformed related-seed id can no longer fatal a seed page.**
+- **The seed's title and social tags win over every SEO plugin.**
+  - The `<title>` filter now runs at 100000, above AIOSEO's 99999, and is also fed through `aioseo_title`.
+  - SEOPress og:title, og:description and the twitter tags now carry the seed, branch or archive values.
+- **Pages 2 and later of a branch or the archive get their own title and description** ("… - Page N"), including in every SEO plugin's tags.
+- **The seeds archive lists only seeds that have a branch**, matching the sitemap. Branchless seeds have no URL, so they were dead links.
+- **Seed, branch, archive and sitemap URLs work on `/index.php/` (PATHINFO) permalinks.** They used to 404.
+- **Article schema prints after the SEO plugins** (`wp_head` 99, was 4).
+  - Our standalone BlogPosting is skipped only when the merged node is confirmed in what Yoast or Rank Math actually printed. Before, "merged" only meant the filter had run.
+- **The rewrite flush runs on `wp_loaded`**, so rules other plugins add late on `init` are no longer dropped.
+
+**Branches**
+
+- **Every seed's branch must be a configured content pillar** (`Pillar_Branch_Sync`).
+  - Saving the config creates a branch row for each pillar.
+  - `POST /seeds`, `PUT /seeds/{id}`, batch import and the admin seed edit reject any other branch with `rest_invalid_branch_slug`. The error lists the valid pillars. In a batch, the other seeds still import.
+  - Publishing a seed whose branch has no row is refused (`seed_branch_required`). If the branch is a configured pillar whose row went missing, the row is recreated and the publish goes through.
+  - `POST /branches`, and a `PUT /branches` slug rename, also refuse a slug that is not a pillar.
+  - Pillar slugs are normalised when the config is saved ("Server Side" → `server-side`, ≤100 characters). Duplicates are dropped.
+- **Renaming or deleting a branch is refused while the branch has seeds of any status** (`branch_has_seeds`). Delete used to check published seeds only, so drafts were orphaned. A refused delete now returns 409, not 500.
+- **Malformed branch requests return 400 instead of 500.** This covers a missing or non-JSON body on `PUT`/`POST /branches`, a non-string batch `branch` slug, and a non-string `branch_slug` on a seed update. A batch branch `name` or `description` that sanitizes to empty no longer blanks the existing value.
+- **One-time background repair of seed and branch data (DB 1.15.0, `Branch_Repair`).**
+  - It creates branch rows for every pillar and for every branch slug that published seeds use.
+  - It gives each branchless seed the single pillar its related posts point to.
+  - Published seeds that still have no branch go back to `idea`. Their URL was always a 404, so nothing live is lost.
+  - It then purges page caches and logs the counts.
+  - It runs in locked batches of 200 and resumes where it stopped if a request times out. After 3 interrupted runs in a row it gives up and logs an error.
+  - Re-activating the plugin over an older install (deactivate → upload → activate) no longer skips this and the other pending migrations.
+- **Skill prompt (`seed-ideas.md`) no longer forces a "closest match" pillar.** When no pillar fits, the AI skips the seed and proposes a new pillar to the owner. **Recompile the skill** to pick this up.
+
+**Sitemaps**
+
+- **Seed sitemaps no longer drop seeds.** The old sitemap was one page capped at 1,000 seeds (200 under Rank Math).
+  - Seeds are now paged at each plugin's own page size, in id order: `seeds-sitemap.xml`, `seeds-sitemap2.xml`, … for Yoast and Rank Math. With no SEO plugin they go in `wp-sitemap-cherryseeds-N.xml`.
+  - A page past the last one is a 404.
+  - Page 1 also lists the archive and every branch with a published seed.
+  - One invalidation clears every page plus Yoast's and Rank Math's own caches, so a new seed appears at once. This also runs after the branch repair.
+  - `cherry_tree_sitemap_seed_limit` now defaults to every seed.
+  - AIOSEO and SEOPress sites still list seeds in no sitemap; IndexNow still delivers them.
+- **No empty or invalid `<lastmod>` in any sitemap.** An unparseable or zero `updated_at` now leaves the date out.
+- **Rank Math seed `<lastmod>` carries the full UTC time.** A date-only value was read as midnight UTC.
+- **URLs whose host page is not assigned are left out** (seed, branch or archive), instead of being listed and returning 404.
+- **Sitemap caches clear when they should, and only once.**
+  - They clear when the permalink setting, the home URL or a seed host page changes, and once after a plugin update. Rank Math and Yoast no longer serve the old version's files.
+  - Activating any plugin re-arms that one-time clear. An SEO plugin that was inactive during the update was serving old cached seed URLs without the trailing slash, and every one of them redirected.
+  - A bulk update clears Rank Math's and Yoast's caches once, not once per seed.
+- **`cherry_tree_sitemap_seed_limit` keeps the newest seeds**, not the oldest.
+- **The Index button no longer changes a seed's `updated_at`**, so it no longer moves `<lastmod>` or `dateModified`.
+
+**API and admin**
+
+- **An unknown seed `status` filter returns 400** on `GET /seeds`, `GET /seeds/search` and `GET /branches/{slug}/seeds`, instead of silently returning published seeds.
+- **`PATCH /config` advertises the write rate-limit budget**, not the read budget.
+- **WAF Compatibility save errors no longer show `&quot;` entities.**
+- **Bulk publish no longer fatals when a seed is refused.** A seed blocked by the publish gate is counted as failed. Before, the whole request died with a 500.
+- **The dashboard link-health check is accurate and current.**
+  - It re-runs after permalink, site address, theme or plugin changes, after rewrite rules are rebuilt, and on "Refresh stats". It no longer stays stale for 12 hours.
+  - A seed page returning 404 is reported.
+  - A 401/403 or a login-page redirect reads as "could not check", not as a broken link. That result is cached for 1 hour, not 12.
+  - An http↔https or www redirect points to Settings → General.
+  - It blocks the dashboard for at most about 8 seconds. It was up to 20.
+- **Crawler detection is more precise.**
+  - Cubot phones are no longer counted as crawlers.
+  - WordPress loopback requests, Lighthouse, Google-InspectionTool, ChatGPT-User, Perplexity-User and common HTTP libraries are now recognised.
+  - HEAD requests, such as link checkers and the health check itself, no longer count as views.
+
 ## [4.5.6] - 21-Nov-2026
 
 ### Fixed
 
-- **Published articles list no longer scrambles its columns, and advances correctly after a Brave Index click.** Two bugs compounded here. (1) The live-refresh AJAX handler (`Rows_Ajax_Handler`) still listed `published` among the statuses that get a bulk-select checkbox column, but the articles template dropped that column from the published view — so every live-refreshed published row carried a phantom checkbox cell the header lacked, shifting every column one to the right (topic under *Pillar*, the "not indexed" dash under *Actions*, and the list appearing unsorted). `published` has been removed from the handler's `CHECKBOX_STATUSES` to match the template. (2) Clicking "Brave Index" on an article now does a full page reload — identical to the seeds list — instead of the partial live re-sync (added in 4.5.3), which re-rendered rows that diverged from the full-page layout and never reliably fired after the Brave tab stole focus. The reload re-runs the server's own float-unindexed sort, so the indexed item drops below the un-indexed ones and the next one to index moves to the top.
+- **The published articles list no longer scrambles its columns** after a live refresh. "Brave Index" now reloads the page, so the list re-sorts and the next item to index moves to the top.
 
 ## [4.5.4] - 21-Nov-2026
 
