@@ -5,6 +5,12 @@ All notable changes to Cherry Tree by Seresa are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.6.1] - 20-Dec-2026
+
+### Added
+
+- **Seeds list shows the published date.** The Seeds screen's Published tab now has a sortable Published column next to Created, matching Articles.
+
 ## [4.6.0] - 19-Dec-2026
 
 ### Added
