@@ -5,6 +5,16 @@ All notable changes to Cherry Tree by Seresa are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.6.2] - 25-Dec-2026
+
+### Added
+
+- **Cherry Bee Logs page** (Cherry Tree → Cherry Bee Logs, `Admin_Logs`). Shows recurring errors and warnings from the last 7 days, grouped by message, plus recent submissions and the pending queue. Filter by engine (Google / Bing / IndexNow) and by level. Also has a Clear All Logs button. The standalone Cherry Bee had this page; it was lost when Cherry Bee merged into Cherry Tree.
+
+### Fixed
+
+- **Cherry Bee dashboard links that went nowhere.** "View Logs →" and the Bing / IndexNow warning buttons ("View dashboard →") reloaded the dashboard they were on. They now open the Logs page, already filtered to the engine with the problem. The queue-cron warning now jumps to the Process Queue Now button. The dashboard also has a permanent View Logs button.
+
 ## [4.6.1] - 20-Dec-2026
 
 ### Added
