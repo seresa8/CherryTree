@@ -5,6 +5,18 @@ All notable changes to Cherry Tree by Seresa are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.8.2] - 27-Dec-2026
+
+### Changed
+
+- **Skill: a refresh ends at the save, and the AI never republishes.** Told to "complete the job", the AI tried to open Chrome and republish the pending article in WordPress admin itself. `stages/refresh.md` now says plainly that the job ends when the save returns `pending` / `review`. Republishing is the owner's own step. The AI never opens a browser or WordPress admin, and changes the site only through `client.*`. Its final report now gives the owner a plain instruction to republish soon, because the items are offline until then. For articles: Posts → Pending → open → Publish. For seeds: Cherry Tree → Seeds → In Review → Publish Selected. The top of the stage is also shorter, so the rule is not buried. A full review of the stage then fixed several gaps:
+  - A table now spells out which tool does what: `client.*` for the site, and web fetch / search only for reading sources.
+  - With no number given, the AI refreshes 1 item.
+  - An item given back unchanged no longer counts toward the number. The AI locks the next one.
+  - "Stop the whole run" is now separate from "skip one item and carry on".
+  - The republish instruction lists only the content type that was saved, and is given once at the end.
+  - Takes effect once the skill is rebuilt and re-uploaded.
+
 ## [4.8.1] - 27-Dec-2026
 
 ### Changed
