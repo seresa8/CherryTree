@@ -5,6 +5,12 @@ All notable changes to Cherry Tree by Seresa are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.8.1] - 27-Dec-2026
+
+### Changed
+
+- **Skill: a refresh request now runs to the save, with no confirmation step.** The AI was drafting changes, then stopping to ask "reply go / 3 / all", using the article going offline and the owner's wording as reasons. Nothing was saved, while the owner thought it was. `stages/refresh.md` (and the router line in `SKILL.md`) now say the request is the approval: lock, rewrite, audit and save every item asked for, then report. Going to Pending is the safety net, not a reason to ask first. An item counts as updated only once the save returns `pending` / `review`. Takes effect once the skill is rebuilt and re-uploaded.
+
 ## [4.8.0] - 27-Dec-2026
 
 First release since 4.6.2. Includes everything developed as 4.7.0 and 4.7.1, which were never published on their own.
